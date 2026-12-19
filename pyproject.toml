@@ -1,0 +1,50 @@
+[project]
+name = "eu-power-map"
+version = "0.1.0"
+description = "Near real-time European electricity map (ENTSO-E): zones, flows and plants as JSON for a React app."
+readme = "README.md"
+authors = [
+    { name = "gurvannbrillet" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "httpx>=0.29.0",
+    "polars>=2.2.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "stamina>=26.2.0",
+    "typer>=0.29.3",
+]
+
+[project.scripts]
+epm = "eu_power_map.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.11.7,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "respx>=0.23.1",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "PL", "PT"]
+ignore = ["PLR2004"]
+
+[tool.mypy]
+strict = true
+python_version = "3.14"
+plugins = ["pydantic.mypy"]
+files = ["src", "tests", "playground"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

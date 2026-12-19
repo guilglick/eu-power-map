@@ -1,0 +1,63 @@
+# Hourly: fetch ENTSO-E once, write the JSON, build the React app and publish it on GitHub Pages.
+# Needs the repository secret ENTSOE_API_KEY, and Settings → Pages → Source: "GitHub Actions".
+
+name: Update and deploy
+
+on:
+  schedule:
+    - cron: "20 * * * *" # :20, once most zones have published the previous quarter-hours
+  workflow_dispatch: # "Run workflow" button
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false # never cut a deploy in half
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+
+      # The reference tables (JRC locations, A71 plants) change yearly or when the overrides
+      # change: cache them instead of rebuilding them every hour. On a miss, `epm update`
+      # rebuilds them itself.
+      - id: year
+        run: echo "year=$(date -u +%Y)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: data/reference
+          key: reference-${{ steps.year.outputs.year }}-${{ hashFiles('reference/plant_overrides.csv') }}
+
+      - name: Fetch ENTSO-E and write JSON
+        run: uv run --frozen epm update
+        env:
+          EPM_ENTSOE_API_KEY: ${{ secrets.ENTSOE_API_KEY }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the web app
+        working-directory: web
+        run: npm ci && npm run build
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist
+      - id: deployment
+        uses: actions/deploy-pages@v5
