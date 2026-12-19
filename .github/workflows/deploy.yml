@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2 # publishes no moving major tag
 
       # The reference tables (JRC locations, A71 plants) change yearly or when the overrides
       # change: cache them instead of rebuilding them every hour. On a miss, `epm update`
