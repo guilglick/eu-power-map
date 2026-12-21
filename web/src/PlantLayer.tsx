@@ -3,14 +3,18 @@
 
 import { CircleMarker, Tooltip } from "react-leaflet";
 import { STALE_HOURS, age, ageHours, localTime, mw } from "./format";
+import type { Theme } from "./scale";
 import { FUEL_COLORS, type Plant } from "./types";
+
+const SURFACE: Record<Theme, string> = { light: "#f4f1ea", dark: "#0e1520" };
 
 interface Props {
   plants: Plant[]; // biggest first, so small circles are drawn on top
   generated: string;
+  theme: Theme;
 }
 
-export default function PlantLayer({ plants, generated }: Props) {
+export default function PlantLayer({ plants, generated, theme }: Props) {
   return (
     <>
       {plants.map((p) => {
@@ -22,9 +26,9 @@ export default function PlantLayer({ plants, generated }: Props) {
             center={[p.lat, p.lon]}
             radius={3 + Math.sqrt(p.mw) / 4}
             pathOptions={{
-              fillColor: FUEL_COLORS[p.fuel],
+              fillColor: FUEL_COLORS[theme][p.fuel],
               fillOpacity: stale ? 0.25 : 0.85,
-              color: "#ffffff", // surface ring separates overlapping circles
+              color: SURFACE[theme], // surface ring separates overlapping circles
               weight: 1,
               opacity: stale ? 0.4 : 1,
             }}

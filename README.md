@@ -86,3 +86,9 @@ uv run ruff check --fix . && uv run ruff format . && uv run mypy && uv run pytes
 ```
 
 Tests run offline, using generated XML and respx mocks.
+
+## Licence
+
+AGPL-3.0 (see `LICENSE`). The zone outlines in `web/public/zones.geojson` come from
+[Electricity Maps](https://github.com/electricitymaps/electricitymaps-contrib) (AGPL-3.0);
+regenerate them with `web/scripts/zones-geo.mjs`.

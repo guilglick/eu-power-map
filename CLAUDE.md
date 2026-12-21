@@ -33,15 +33,28 @@ web (React) reads web/public/data/*.json only
 - `settings.py`: environment settings (`EPM_` prefix, `.env`).
 - `cli.py`: thin typer commands, `epm update` (hourly) and `epm plants refresh` (yearly).
 - `web/`: Vite + React + TypeScript + react-leaflet, with no router, state library or CSS
-  framework. One shared map, and the view (`#zones` / `#plants`) kept in the URL hash.
-  - `App.tsx`: loads the JSON every 10 min and holds the map and the view switch.
-  - `ZoneLayer.tsx`: zone pies (CSS conic-gradient) plus flow arrows.
+  framework. One shared map, and the view (`#zones` / `#plants` / `#zone=FR`) kept in the URL
+  hash.
+  - `App.tsx`: loads the JSON every 10 min and holds the map, the view switch and the theme
+    (light "blueprint paper" / dark "night grid", saved in localStorage, system default).
+  - `ZoneLayer.tsx`: zones filled by the chosen metric (SVG, hatched when no data) plus flows
+    (curves with CSS-animated dots and a chevron, 50 MW or more); a selected zone lifts and the rest dim. Also `zoneOfPlants`: the plant's area, then
+    a ray-casting point-in-zone test, then the nearest zone centre (offshore units).
+  - `ZoneDetail.tsx`: one zone's panel: headline figures, mix bars, trade per neighbour, and
+    its units grouped by fuel (each with its own age).
+  - `Skyline.tsx`: the zone's units as thin vertical bars (height = output, colour = fuel).
+  - `scale.ts`: the zone metrics (renewable share, net import, generation) and their binned
+    ramps per theme, validated with the dataviz validator.
   - `PlantLayer.tsx`: plant circles, faded when older than 24 h.
-  - `Panel.tsx`: the legend (fuel filters in the plant view) plus a data table, so values never
-    depend on colour alone.
-  - `types.ts`: the JSON contract plus the fuel colours (validated palette, light surface).
+  - `Panel.tsx`: the map legend (metric chips and bins), the fuel legend (filters in the plant
+    view) plus a data table, so values never depend on colour alone.
+  - `types.ts`: the JSON contract plus the fuel colours (validated palette, light and dark).
   - `format.ts`: MW, ages and local times.
-  - Basemap: Esri World Light Gray (no API key; CARTO now requires one).
+  - `public/zones.geojson` (committed): the 48 zone outlines, cut from Electricity Maps'
+    `world.geojson` (AGPL-3.0, hence the repo licence and the map credit) by the one-off
+    `scripts/zones-geo.mjs`.
+  - Basemap: Esri World Light Gray / Dark Gray (no API key; CARTO now requires one), tinted by
+    a CSS filter per theme.
 
 What each module never does: `build`, `plants` and the parsers never touch the network or disk,
 `entsoe` never writes files, and `web` never calls an external API except the map tiles.

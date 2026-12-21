@@ -3,6 +3,7 @@ name = "eu-power-map"
 version = "0.1.0"
 description = "Near real-time European electricity map (ENTSO-E): zones, flows and plants as JSON for a React app."
 readme = "README.md"
+license = "AGPL-3.0-only"
 authors = [
     { name = "gurvannbrillet" }
 ]

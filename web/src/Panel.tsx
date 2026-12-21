@@ -1,51 +1,92 @@
-// Side panel: the fuel legend (clickable filters in the plant view) and a table of what is on
+// The legends and the side panel. The map legend picks the zone metric and shows its bins; the
+// panel holds the fuel legend (clickable filters in the plant view) and a table of what is on
 // the map, so every value can also be read without colour or hovering.
 
-import { STALE_HOURS, age, ageHours, mw } from "./format";
+import { STALE_HOURS, age, ageHours, count, mw } from "./format";
+import { METRICS, type Metric, type MetricKey, type Theme, colorOf } from "./scale";
 import { FUELS, FUEL_COLORS, type Fuel, type Plant, type Zone } from "./types";
+
+interface LegendProps {
+  metric: MetricKey;
+  theme: Theme;
+  onPick: (key: MetricKey) => void;
+}
+
+/** Floating over the map in the zone view: metric chips, then the bins of the chosen one. */
+export function MetricLegend({ metric, theme, onPick }: LegendProps) {
+  const { colors, bins } = METRICS[metric];
+  return (
+    <div className="map-legend">
+      <div className="chips" role="radiogroup" aria-label="Colour zones by">
+        {(Object.keys(METRICS) as MetricKey[]).map((key) => (
+          <button
+            key={key}
+            role="radio"
+            aria-checked={key === metric}
+            className={key === metric ? "chip active" : "chip"}
+            onClick={() => onPick(key)}
+          >
+            {METRICS[key].label}
+          </button>
+        ))}
+      </div>
+      <ol className="bins">
+        {bins.map((bin, i) => (
+          <li key={i}>
+            <span className="bin" style={{ background: colors[theme][i] }} />
+            {bin}
+          </li>
+        ))}
+        <li>
+          <span className="bin no-data" />
+          no data
+        </li>
+      </ol>
+    </div>
+  );
+}
 
 interface Props {
   view: "zones" | "plants";
   zones: Zone[];
   plants: Plant[]; // already filtered by fuel
+  metric: Metric;
+  theme: Theme;
   generated: string;
   hidden: Set<Fuel>;
   onToggle: (fuel: Fuel) => void;
+  onSelect: (code: string) => void;
 }
 
 const TABLE_ROWS = 30;
 
-export default function Panel({ view, zones, plants, generated, hidden, onToggle }: Props) {
+export default function Panel(props: Props) {
+  const { view, plants, theme, generated, hidden, onToggle } = props;
   return (
     <aside className="panel">
-      <ul className="legend">
-        {FUELS.map((fuel) => (
-          <li key={fuel}>
-            {view === "plants" ? (
-              <label>
-                <input type="checkbox" checked={!hidden.has(fuel)} onChange={() => onToggle(fuel)} />
-                <span className="swatch" style={{ background: FUEL_COLORS[fuel] }} />
-                {fuel}
-              </label>
-            ) : (
-              <>
-                <span className="swatch" style={{ background: FUEL_COLORS[fuel] }} />
-                {fuel}
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
       {view === "zones" ? (
         <>
+          <h2>Bidding zones</h2>
           <p className="muted">
-            Pie: fuel mix, sized by generation. Arrows: net flow between zones. Hollow circle: no
-            data published.
+            Colour: {props.metric.label.toLowerCase()} in the latest published hour. Drifting dots:
+            net flow between zones (50 MW or more), exporter → importer. Hatched: nothing published. Click a zone for its mix and units.
           </p>
-          <ZoneTable zones={zones} generated={generated} />
+          <ZoneTable {...props} />
         </>
       ) : (
         <>
+          <h2>Power plants</h2>
+          <ul className="legend">
+            {FUELS.map((fuel) => (
+              <li key={fuel}>
+                <label>
+                  <input type="checkbox" checked={!hidden.has(fuel)} onChange={() => onToggle(fuel)} />
+                  <span className="swatch" style={{ background: FUEL_COLORS[theme][fuel] }} />
+                  {fuel}
+                </label>
+              </li>
+            ))}
+          </ul>
           <p className="muted">
             Circle size: latest output. Faded: data older than {STALE_HOURS} h (some countries
             publish plant data days late). Units of 100 MW or more only.
@@ -57,29 +98,42 @@ export default function Panel({ view, zones, plants, generated, hidden, onToggle
   );
 }
 
-function ZoneTable({ zones, generated }: { zones: Zone[]; generated: string }) {
+function ZoneTable({ zones, metric, theme, generated, onSelect }: Props) {
   const rows = [...zones].sort((a, b) => (b.generation_mw ?? -1) - (a.generation_mw ?? -1));
+  // Generation and net import already have columns; the share needs its own.
+  const share = metric === METRICS.renewable;
   return (
     <table className="data">
       <thead>
         <tr>
           <th>Zone</th>
-          <th className="num">Generation</th>
-          <th className="num">Net import</th>
+          <th className="num">Gen. MW</th>
+          <th className="num">Import MW</th>
+          {share && <th className="num">Renew.</th>}
           <th>Age</th>
         </tr>
       </thead>
       <tbody>
-        {rows.map((z) => (
-          <tr key={z.code}>
-            <td>{z.name}</td>
-            <td className="num">{mw(z.generation_mw)}</td>
-            <td className="num">{mw(z.net_import_mw)}</td>
-            <td className="muted nowrap">
-              {z.lag_hours === null ? "no data" : age(ageHours(z.lag_hours, generated), "")}
-            </td>
-          </tr>
-        ))}
+        {rows.map((z) => {
+          const value = metric.value(z);
+          const color = colorOf(metric, theme, value);
+          return (
+            <tr key={z.code}>
+              <td className="name">
+                <span className={color ? "bin" : "bin no-data"} style={{ background: color ?? undefined }} />
+                <button className="link" onClick={() => onSelect(z.code)}>
+                  {z.name}
+                </button>
+              </td>
+              <td className="num">{count(z.generation_mw)}</td>
+              <td className="num">{count(z.net_import_mw)}</td>
+              {share && <td className="num">{value === null ? "–" : metric.format(value)}</td>}
+              <td className="muted nowrap">
+                {z.lag_hours === null ? "no data" : age(ageHours(z.lag_hours, generated), "")}
+              </td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );

@@ -5,7 +5,12 @@
 2. Project CLAUDE.md: "keep it simple" rules, module line, JSON contract, Python 3.14 (done, 2026-12-19).
 3. Shrink the Python code to `epm update`, which writes `zones.json`, `flows.json` and `plants.json`. Delete Streamlit (done, 2026-12-19).
 4. React map (Vite + React + TypeScript + react-leaflet): a live zone view plus a "Plants" view with each unit's lag (done, 2026-12-19).
-5. GitHub Actions hourly job, deployed to GitHub Pages (workflows written 2026-12-19; not pushed yet).
+5. GitHub Actions hourly job, deployed to GitHub Pages (live 2026-12-19: https://guilglick.github.io/eu-power-map/).
+6. A more visual map, inspired by Electricity Maps and Jasper Bernaers' grid map, with its own
+   look (unit skyline, breathing plants, blueprint/night themes):
+   - 6a. Filled zones, metric chips, light/dark themes (done, 2026-12-21).
+   - 6b. Zone detail panel: mix bars, trade per neighbour, the zone's units (done, 2026-12-21).
+   - 6c. Motion: flow dots, breathing plants, polish.
 
 ## 2026-12-19: Phase 1, publication lag
 **Built:** `playground/measure_lag.py` prints the end of the latest published step per bidding
@@ -152,3 +157,104 @@ https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-
 
 **Open questions:** the repository name and account. Should the email in `pyproject.toml`
 `authors` stay public?
+
+**Update, 2026-12-19 18:30 UTC:** deployed. The repo is guilglick/eu-power-map (public), and
+commits use the account's noreply email (repo-local git config). The first runs failed on
+`astral-sh/setup-uv@v10`, which doesn't exist because setup-uv publishes no moving major tag;
+pinned to `v10.4.2`. Pages was enabled through the API (`build_type=workflow`). The first
+successful deploy took about 7 minutes: 48 zones, 88 flows and 734 plants, with most zones
+17–60 min old.
+
+## 2026-12-21: Phase 6a, filled zones and themes
+**Built:**
+- `web/scripts/zones-geo.mjs`, a one-off with no dependencies. It cuts Electricity Maps'
+  `world.geojson` (2.5 MB, 362 zones) down to our 48 zones, renamed to our codes. `DE_LU` is
+  DE + LU, and `IE_SEM` is IE + Northern Ireland. It simplifies the outlines with
+  Douglas–Peucker at 0.01° (about 1 km) and rounds to 3 decimals, giving
+  `web/public/zones.geojson` at 67 KB (21 KB gzipped).
+- The zone pies are replaced by filled zones. Chips over the map pick the metric: renewable
+  share (the default), net import, or generation. Each metric has a binned legend, and zones
+  with no data are hatched.
+- Light ("blueprint paper") and dark ("night grid") themes, with a header toggle. The choice
+  is saved in localStorage and defaults to the system setting. The basemap switches between
+  Esri Light and Dark Gray, tinted by a CSS filter.
+- The zone table shows each zone's colour bin plus a renewable-share column. The number
+  columns no longer repeat "MW".
+- The repo is now licensed AGPL-3.0 (`LICENSE`, `pyproject.toml`), and the map footer credits
+  Electricity Maps.
+
+**Decisions:**
+- **Binned ramps instead of continuous ones**, five or seven steps. A reader can match a bin
+  to its legend, and each step can be validated. Steps come from the reference blue, plus a
+  red arm for imports. Each ramp passes `validate_palette.js --ordinal` on its own surface. On
+  dark the ramp runs dark→light, so low values sink into the night.
+- **Renewable share** counts hydro, wind, solar and bioenergy. It includes pumped storage,
+  because ENTSO-E's B10 sits in our Hydro fuel. Geothermal and "other renewable" are left out,
+  because they are folded into Other.
+- **Zones on SVG, plants on canvas.** The "no data" hatch is an SVG `<pattern>` referenced as
+  `url(#no-data)`, which canvas cannot draw. 48 paths are cheap in SVG. The renderer is passed
+  through `style`, because react-leaflet's `GeoJSON` props don't type `renderer`. Leaflet
+  applies the style before adding the path, so the path picks that renderer.
+
+**Concept: choropleth.** A map where each area is filled with a colour that encodes a value.
+It needs areas whose sizes don't mislead, and a ramp with one hue that runs light→dark (here
+binned). Big zones dominate visually, which is why the table repeats every value. Docs:
+https://leafletjs.com/examples/choropleth/
+
+**Open questions:**
+- The flow arrows clutter the filled map (all the German borders meet at one point). 6c
+  replaces them with curved lines with moving dots. Should flows be hidden below some MW?
+- Is the renewable share the right default, or should it be "low-carbon" (adding nuclear), as
+  Electricity Maps does?
+
+## 2026-12-21: Phase 6b, zone detail down to each unit
+**Built:**
+- Clicking a zone, or its name in the table, selects it. The selection goes into the URL
+  (`#zone=FR`), and Escape or "← All zones" clears it.
+- On the map, the camera flies to the zone and the other zones dim. Only the selected zone's
+  border flows stay, and its units are drawn on top in their own pane.
+- `ZoneDetail.tsx` builds the panel:
+  - headline figures: renewable share, generation, and net import or export;
+  - one bar per fuel, with MW and %;
+  - trade per neighbour on a split bar, exports to the left and imports to the right, in the
+    blue and red of the net import ramp;
+  - the units.
+- `Skyline.tsx` is our own element: every unit is a thin vertical bar, with height for output
+  and colour for fuel, biggest first. Stale units are drawn hollow. Hovering a bar names it,
+  and clicking it flies the map to the unit.
+- The unit list groups units by fuel, biggest group first. Each row shows output against
+  capacity on a thin bar, plus its own age, red when stale. Clicking a row flies to the unit.
+
+**Decisions:**
+- **Plant → zone in the browser, in three steps.** First, only zones whose code starts with
+  the plant's A73 area (`IT` → `IT_*`, `DK` → `DK1/DK2`) are candidates. One candidate settles
+  it. Otherwise a ray-casting test checks which outline holds the point. An offshore wind farm
+  lies outside every outline, so it goes to the nearest candidate's centre. The JSON stays as
+  it is, with no Python change.
+- **Zone figures and unit figures are not summed against each other.** The units' hour is
+  often days older than the zone's (DE units are about 2–7 days late). The panel says so ("in
+  their latest published hour") instead of showing a misleading coverage %.
+- The flight to the zone fires only when the selection changes, not on the 10-minute data
+  refresh. Otherwise the map would jump back while you browse.
+
+**Concept: ray casting (point in polygon).** Draw a ray from the point to the right and count
+how many polygon edges it crosses. An odd count means the point is inside. Holes are rings
+too, so a point inside a hole is outside the shape. Docs:
+https://en.wikipedia.org/wiki/Point_in_polygon#Ray_casting_algorithm
+
+**Open questions:**
+- Should the unit list also group French reactors into their site (e.g. Gravelines 1–6)? The
+  skyline would be less of a comb.
+- Should a unit click also open its tooltip on the map?
+- **Flows redesigned (same day, before the push):** the straight arrows are now gentle curves.
+  Each curve bows to the right of travel, has a faint track, carries round dots that drift from
+  exporter to importer (a CSS `stroke-dashoffset` animation, faster for bigger flows), and has a
+  small chevron, so direction still reads with reduced motion. Flows under 50 MW are hidden. A
+  wide invisible line keeps the tooltip easy to hit. The flows sit on their own SVG pane,
+  between the zones and the units.
+- **Found while testing (not fixed):** France's zone mix is stuck at 2026-12-20 23:30 UTC.
+  France stopped publishing hard coal (B05) after that step, so the newer steps have 12 parts.
+  The day before has 13, which makes 13 the most common count, so every newer step looks
+  incomplete. Proposed fix: take the mode over only the last ~6 h of each zone's steps.
+- **Found while testing:** GitHub runs the hourly cron only every 4–10 h (it fired at 19:10,
+  09:11 and 02:17 UTC on Dec 21). Scheduled workflows are best-effort.
