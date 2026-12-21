@@ -87,6 +87,13 @@ uv run ruff check --fix . && uv run ruff format . && uv run mypy && uv run pytes
 
 Tests run offline, using generated XML and respx mocks.
 
+## Inspiration
+
+The look draws on [Europe Power Grid](https://jasperbernaers.com/europe-power-grid/?m=gen) by
+Jasper Bernaers (dark map, drifting flow dots, countries coloured by a chosen metric) and on
+[Electricity Maps](https://app.electricitymaps.com/) (filled zones, per-fuel bars in the zone
+panel). The unit-level detail is this project's own addition.
+
 ## Licence
 
 AGPL-3.0 (see `LICENSE`). The zone outlines in `web/public/zones.geojson` come from

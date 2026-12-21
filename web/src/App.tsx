@@ -153,7 +153,7 @@ export default function App() {
               key={theme}
               url={`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${BASEMAP[theme]}/MapServer/tile/{z}/{y}/{x}`}
               maxZoom={16}
-              attribution='Data: <a href="https://transparency.entsoe.eu/">ENTSO-E</a>, <a href="https://doi.org/10.5281/zenodo.3574566">JRC</a> · Zones: <a href="https://github.com/electricitymaps/electricitymaps-contrib">Electricity Maps</a> (AGPL-3.0) · Tiles &copy; Esri — Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
+              attribution='Inspired by <a href="https://jasperbernaers.com/europe-power-grid/?m=gen">Europe Power Grid</a> (Jasper Bernaers) and <a href="https://app.electricitymaps.com/">Electricity Maps</a> · Data: <a href="https://transparency.entsoe.eu/">ENTSO-E</a>, <a href="https://doi.org/10.5281/zenodo.3574566">JRC</a> · Zones: <a href="https://github.com/electricitymaps/electricitymaps-contrib">Electricity Maps</a> (AGPL-3.0) · Tiles &copy; Esri — Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
             />
             {data &&
               (view === "zones" ? (
